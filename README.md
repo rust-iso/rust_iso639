@@ -1,6 +1,6 @@
 # rust_iso/iso639
 
-A rust crate providing ISO 639 1, ISO 639 2, ISO 639 3 , ISO 15924 support.
+A rust crate providing ISO 639-1, ISO 639-2 and ISO 639-3 support.
 
 ## What is ISO 639
 
@@ -23,7 +23,24 @@ And some of:
 
 ```sh
 [dependencies]
-rust_iso639 = "0.0.1"
+rust_iso639 = "0.1.0"
+```
+
+### Optional features
+
+- `serde` — derive-free `Serialize`/`Deserialize` for `LanguageCode`. A value
+  serializes to its canonical code string (preferring 639-3, then 639-2/T,
+  639-2/B, 639-1) and deserializes case-insensitively via the `from_code_*`
+  lookups. Enable with `cargo add rust_iso639 -F serde`.
+
+### WebAssembly
+
+By default the crate exposes a plain Rust struct (with public fields) even on
+`wasm32`, so it can be used as a normal dependency in WebAssembly projects. To
+build the JavaScript/npm bindings (`#[wasm_bindgen]` getters), run:
+
+```sh
+scripts/build-wasm.sh   # sets RUSTFLAGS="--cfg direct_wasm" and runs wasm-pack
 ```
 
 ## License
@@ -37,27 +54,29 @@ See [using](https://crates.io/crates/rust_iso639) section of the documentation.
 Quick guide:
 
 ```rust
-let lang = rust_iso639::from_code("zh");
+let lang = rust_iso639::from_code_1("zh");
 let lang = rust_iso639::from_code_2t("zho");
 let lang = rust_iso639::from_code_2b("chi");
 let lang = rust_iso639::from_code_3("zho");
 
-println!("{:?}", rust_iso639::ALL_CODE);
-println!("{:?}", rust_iso639::ALL_CODE_2T);
-println!("{:?}", rust_iso639::ALL_CODE_2B);
-println!("{:?}", rust_iso639::ALL_CODE_3);
+println!("{:?}", rust_iso639::ALL);
+println!("{:?}", rust_iso639::ALL_1);
+println!("{:?}", rust_iso639::ALL_2T);
+println!("{:?}", rust_iso639::ALL_2B);
+println!("{:?}", rust_iso639::ALL_3);
 
-println!("{:?}", rust_iso639::CODE_MAP);
-println!("{:?}", rust_iso639::CODE_2T_MAP);
-println!("{:?}", rust_iso639::CODE_2B_MAP);
-println!("{:?}", rust_iso639::CODE_3_MAP);
+println!("{:?}", rust_iso639::ALL_MAP);
+println!("{:?}", rust_iso639::ALL_1_MAP);
+println!("{:?}", rust_iso639::ALL_2T_MAP);
+println!("{:?}", rust_iso639::ALL_2B_MAP);
+println!("{:?}", rust_iso639::ALL_3_MAP);
 
 ```
 
 Data sample:
 
 ```rust
-pub struct LanguageCode<'a> {
+pub struct LanguageCode {
     ///ISO Language Name
     pub name: &'static str,
     ///639-1
@@ -69,7 +88,7 @@ pub struct LanguageCode<'a> {
     //639-3 Macrolanguage
     pub code_3: &'static str,
 
-    pub individual_languages: &'a [IndividualLanguages],
+    pub individual_languages: &'static [IndividualLanguages],
 }
 
 #[derive(Debug, Copy, Clone)]
@@ -88,8 +107,6 @@ pub struct IndividualLanguages {
 - https://www.rfc-editor.org/rfc/bcp/bcp47.txt
 - http://www.iana.org/assignments/language-subtag-registry/language-subtag-registry
 - https://www.alchemysoftware.com/livedocs/ezscript/Topics/Catalyst/Language.htm
-- [Codes for the representation of names of scripts](https://en.wikipedia.org/wiki/ISO_15924)
 - https://www.zhihu.com/question/21980689
 - https://en.wikipedia.org/wiki/Language_code
 - https://iso639-3.sil.org/code_tables/download_tables
-- http://unicode.org/iso15924/

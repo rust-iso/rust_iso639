@@ -1,32 +1,38 @@
 [package]
 name = "rust_iso639"
-version = "0.0.3"
+version = "0.1.0"
 edition = "2021"
+rust-version = "1.85"
 
 # See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
 
 description="ISO 639 is a standardized nomenclature used to classify languages. Each language is assigned a two-letter (639-1) and three-letter (639-2 and 639-3) lowercase abbreviation, amended in later versions of the nomenclature."
 repository="https://github.com/rust-iso/rust_iso639"
 license="Apache-2.0"
-# See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
-exclude = ["src/*.py"]
+exclude = ["scripts/*", "pkg/*"]
 documentation = "https://docs.rs/rust_iso639/"
 
-
 keywords=["ISO639", "ISO639-1","ISO639-2", "ISO639-3"]
+
+[features]
+serde = ["dep:serde"]
 
 [lib]
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
-phf = { version = "^0.11.1", features = ["macros"] }
+phf = { version = "^0.14.0", features = ["macros"] }
+serde = { version = "^1.0.228", optional = true }
 
-[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
-prettytable-rs = "^0.10.0"
+[dev-dependencies]
+serde_json = "^1.0.150"
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
-wasm-bindgen = "^0.2.83"
-js-sys = "^0.3.60"
+wasm-bindgen = "^0.2.100"
+js-sys = "^0.3.77"
 
 [target.'cfg(target_arch = "wasm32")'.dev-dependencies]
-wasm-bindgen-test = "^0.3.33"
+wasm-bindgen-test = "^0.3.50"
+
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(direct_wasm)'] }

@@ -1,8 +1,10 @@
 use phf::{phf_map, Map};
-#[cfg(target_arch = "wasm32")]
+#[cfg(all(direct_wasm, target_arch = "wasm32"))]
 use wasm_bindgen::prelude::*;
-#[cfg(target_arch = "wasm32")]
+#[cfg(all(direct_wasm, target_arch = "wasm32"))]
 use js_sys::Array;
+#[cfg(feature = "serde")]
+use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 #[cfg(test)]
 mod tests {
@@ -47,9 +49,23 @@ mod tests {
         println!("{:?}", crate::ALL_3_MAP);
 
     }
+
+    #[cfg(feature = "serde")]
+    #[test]
+    fn test_serde_round_trip() {
+        let zh = crate::from_code_1("zh").unwrap();
+        let json = serde_json::to_string(&zh).unwrap();
+        assert_eq!(json, "\"zho\"");
+        let back: crate::LanguageCode = serde_json::from_str(&json).unwrap();
+        assert_eq!(back, zh);
+        // deserialization is case-insensitive and accepts any of the codes
+        let upper: crate::LanguageCode = serde_json::from_str("\"ZH\"").unwrap();
+        assert_eq!(upper, zh);
+        assert!(serde_json::from_str::<crate::LanguageCode>("\"nope\"").is_err());
+    }
 }
 
-#[cfg(target_arch = "wasm32")]
+#[cfg(all(direct_wasm, target_arch = "wasm32"))]
 #[wasm_bindgen]
 #[derive(Debug, Copy, Clone, PartialEq, Eq, Hash)]
 pub struct LanguageCode {
@@ -66,9 +82,9 @@ pub struct LanguageCode {
     individual_languages: &'static[IndividualLanguages],
 }
 
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(any(not(direct_wasm), not(target_arch = "wasm32")))]
 #[derive(Debug, Copy, Clone, PartialEq, Eq, Hash)]
-pub struct LanguageCode<'a> {
+pub struct LanguageCode {
     ///ISO Language Name
     pub name: &'static str,
     ///639-1
@@ -80,11 +96,11 @@ pub struct LanguageCode<'a> {
     //639-3 Macrolanguage
     pub code_3: &'static str,
 
-    pub individual_languages: &'a [IndividualLanguages],
+    pub individual_languages: &'static [IndividualLanguages],
 }
 
-#[cfg(target_arch = "wasm32")]
-#[cfg_attr(target_arch = "wasm32", wasm_bindgen)]
+#[cfg(all(direct_wasm, target_arch = "wasm32"))]
+#[cfg_attr(all(direct_wasm, target_arch = "wasm32"), wasm_bindgen)]
 impl LanguageCode {
      #[wasm_bindgen(getter)]
     pub fn name(&self) -> String {
@@ -121,8 +137,41 @@ impl LanguageCode {
     }
 }
 
+/// Serializes a `LanguageCode` to its canonical code string, preferring the
+/// most complete identifier available (639-3, then 639-2/T, 639-2/B, 639-1).
+/// Deserialization is case-insensitive and accepts any of those codes.
+#[cfg(all(feature = "serde", any(not(direct_wasm), not(target_arch = "wasm32"))))]
+impl Serialize for LanguageCode {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: Serializer,
+    {
+        let code = [self.code_3, self.code_2t, self.code_2b, self.code]
+            .into_iter()
+            .find(|c| !c.is_empty())
+            .unwrap_or(self.name);
+        serializer.serialize_str(code)
+    }
+}
 
-#[cfg(target_arch = "wasm32")]
+#[cfg(all(feature = "serde", any(not(direct_wasm), not(target_arch = "wasm32"))))]
+impl<'de> Deserialize<'de> for LanguageCode {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: Deserializer<'de>,
+    {
+        use serde::de::Error;
+        let s = String::deserialize(deserializer)?;
+        from_code_3(&s)
+            .or_else(|| from_code_1(&s))
+            .or_else(|| from_code_2t(&s))
+            .or_else(|| from_code_2b(&s))
+            .ok_or_else(|| D::Error::custom(format!("Invalid ISO 639 language code: {}", s)))
+    }
+}
+
+
+#[cfg(all(direct_wasm, target_arch = "wasm32"))]
 #[wasm_bindgen]
 #[derive(Debug, Copy, Clone, PartialEq, Eq, Hash)]
 pub struct IndividualLanguages {
@@ -132,7 +181,7 @@ pub struct IndividualLanguages {
     code: &'static str,
 }
 
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(any(not(direct_wasm), not(target_arch = "wasm32")))]
 #[derive(Debug, Copy, Clone, PartialEq, Eq, Hash)]
 pub struct IndividualLanguages {
     ///Name
@@ -141,8 +190,8 @@ pub struct IndividualLanguages {
     pub code: &'static str,
 }
 
-#[cfg(target_arch = "wasm32")]
-#[cfg_attr(target_arch = "wasm32", wasm_bindgen)]
+#[cfg(all(direct_wasm, target_arch = "wasm32"))]
+#[cfg_attr(all(direct_wasm, target_arch = "wasm32"), wasm_bindgen)]
 impl IndividualLanguages {
      #[wasm_bindgen(getter)]
     pub fn name(&self) -> String {
@@ -156,24 +205,24 @@ impl IndividualLanguages {
 
 
 
-#[cfg_attr(target_arch = "wasm32", wasm_bindgen)]
+#[cfg_attr(all(direct_wasm, target_arch = "wasm32"), wasm_bindgen)]
 pub fn from_code_1(code: &str) -> Option<LanguageCode> {
     let up = code.to_lowercase();
     ALL_1_MAP.get(up.as_str()).cloned()
 }
 
-#[cfg_attr(target_arch = "wasm32", wasm_bindgen)]
+#[cfg_attr(all(direct_wasm, target_arch = "wasm32"), wasm_bindgen)]
 pub fn from_code_2t(code: &str) -> Option<LanguageCode> {
     let up = code.to_lowercase();
     ALL_2T_MAP.get(up.as_str()).cloned()
 }
 
-#[cfg_attr(target_arch = "wasm32", wasm_bindgen)]
+#[cfg_attr(all(direct_wasm, target_arch = "wasm32"), wasm_bindgen)]
 pub fn from_code_2b(code: &str) -> Option<LanguageCode> {
     let up = code.to_lowercase();
     ALL_2B_MAP.get(up.as_str()).cloned()
 }
-#[cfg_attr(target_arch = "wasm32", wasm_bindgen)]
+#[cfg_attr(all(direct_wasm, target_arch = "wasm32"), wasm_bindgen)]
 pub fn from_code_3(code: &str) -> Option<LanguageCode> {
     let up = code.to_lowercase();
     ALL_3_MAP.get(up.as_str()).cloned()
